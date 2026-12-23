@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sendMotion } from "./motion";
 
 function initMotionPermission(state: string) {
   const win = window as unknown as { __permissionCalls: number };
@@ -126,15 +127,11 @@ test("physical shake event rerolls the meal after permission granted", async ({ 
   await pot.click();
   await expect(page.getByText(/motion on.*shake to reroll/i)).toBeVisible();
 
+  await expect(page.getByRole("status")).toBeHidden();
   const before = await page.locator("p.font-medium").allTextContents();
 
-  await page.evaluate(() => {
-    const event = new Event("devicemotion");
-    Object.defineProperty(event, "accelerationIncludingGravity", {
-      value: { x: 25, y: 0, z: 0 },
-    });
-    window.dispatchEvent(event);
-  });
+  await sendMotion(page, 0, 12);
+  await sendMotion(page, 25);
 
   await expect.poll(async () => page.locator("p.font-medium").allTextContents()).not.toEqual(before);
 });

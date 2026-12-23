@@ -7,13 +7,11 @@ import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { createShakeDetector } from "@/lib/shakeDetector";
 import {
   DEFAULT_SHAKE_SENSITIVITY,
+  SETTLE_SAMPLES,
+  SETTLE_THRESHOLD,
   SHAKE_SENSITIVITY_CONFIG,
   type ShakeSensitivity,
 } from "@/lib/shakeSensitivity";
-
-const SETTLE_THRESHOLD = 12;
-const SETTLE_SAMPLES = 4;
-const TAP_GAP_MS = 1200;
 
 type MotionPermissionState = "granted" | "denied";
 
@@ -46,8 +44,8 @@ async function buzz() {
  * (desktop, simulators, devices without motion sensors).
  *
  * Motion samples are debounced by a settle-based detector so a single physical
- * shake fires once; `trigger` keeps its own smaller gap so tapping is not
- * throttled by the shake debounce.
+ * shake fires once. Shakes and taps share one lock lasting the sensitivity's
+ * `minGapMs`, so neither can fire while the other is still being handled.
  */
 export function useShake(
   onShake: () => void,
@@ -55,7 +53,7 @@ export function useShake(
   sensitivity: ShakeSensitivity = DEFAULT_SHAKE_SENSITIVITY,
 ) {
   const callbackRef = useRef(onShake);
-  const lastTapRef = useRef(0);
+  const lockedUntilRef = useRef(0);
   const listeningRef = useRef(false);
   const [listenerTick, setListenerTick] = useState(0);
 
@@ -63,24 +61,27 @@ export function useShake(
     callbackRef.current = onShake;
   }, [onShake]);
 
+  const { threshold, minGapMs } = SHAKE_SENSITIVITY_CONFIG[sensitivity];
+
   const detect = useMemo(
     () =>
       createShakeDetector({
-        threshold: SHAKE_SENSITIVITY_CONFIG[sensitivity].threshold,
+        threshold,
         settleThreshold: SETTLE_THRESHOLD,
-        minGapMs: SHAKE_SENSITIVITY_CONFIG[sensitivity].minGapMs,
+        minGapMs,
         settleSamples: SETTLE_SAMPLES,
       }),
-    [sensitivity],
+    [threshold, minGapMs],
   );
 
   const trigger = useCallback(() => {
     const now = Date.now();
-    if (now - lastTapRef.current < TAP_GAP_MS) return;
-    lastTapRef.current = now;
+    if (now < lockedUntilRef.current) return;
+    lockedUntilRef.current = now + minGapMs;
+    detect.disarm();
     void buzz();
     callbackRef.current();
-  }, []);
+  }, [detect, minGapMs]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -90,6 +91,7 @@ export function useShake(
 
     const handleMotion = (magnitude: number) => {
       if (!detect(magnitude)) return;
+      lockedUntilRef.current = Date.now() + minGapMs;
       void buzz();
       callbackRef.current();
     };
@@ -125,7 +127,7 @@ export function useShake(
     }
 
     return cleanup;
-  }, [enabled, detect, listenerTick]);
+  }, [enabled, detect, minGapMs, listenerTick]);
 
   const requestMotionPermission = useCallback(async () => {
     if (!canRequestMotionPermission()) return true;

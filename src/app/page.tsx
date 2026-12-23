@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FOODS, type Meal, type MealOptions, DEFAULT_MEAL_OPTIONS } from "@/lib/foods";
 import { generateMeal } from "@/lib/randomizer";
 import { shareMeal } from "@/lib/share";
 import * as storage from "@/lib/storage";
 import * as sound from "@/lib/sound";
-import { DEFAULT_SHAKE_SENSITIVITY, type ShakeSensitivity } from "@/lib/shakeSensitivity";
+import {
+  DEFAULT_SHAKE_SENSITIVITY,
+  SHAKE_SENSITIVITY_CONFIG,
+  type ShakeSensitivity,
+} from "@/lib/shakeSensitivity";
 import { useShake } from "@/hooks/useShake";
 import { useHydrated } from "@/hooks/useHydrated";
 import MealCard from "@/components/MealCard";
@@ -47,6 +51,8 @@ export default function Generator() {
   const [notice, setNotice] = useState<string | null>(null);
   const [unsupportedText, setUnsupportedText] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [rolling, setRolling] = useState(false);
+  const rollTimerRef = useRef<number | null>(null);
 
   const noticeTimerRef = useRef<number | null>(null);
   const noticeTokenRef = useRef(0);
@@ -78,25 +84,38 @@ export default function Generator() {
     setMeal(generateMeal({ foods: FOODS, options: settings, history }));
   }
 
+  useEffect(
+    () => () => {
+      if (rollTimerRef.current !== null) window.clearTimeout(rollTimerRef.current);
+    },
+    [],
+  );
+
+  const rollMs = SHAKE_SENSITIVITY_CONFIG[hydrated.shakeSensitivity].minGapMs;
+
+  // Shows the loader at once, then reveals the new meal when `useShake` unlocks.
   const reroll = useCallback(() => {
-    if (!local) return;
+    if (!local || rollTimerRef.current !== null) return;
     const next = generateMeal({
       foods: FOODS,
       options: settings,
       history: [meal ? meal.id : "", ...local.history],
     });
-    setMeal(next);
-    sound.playPop();
-    setLocal({ ...local, history: storage.pushHistory(local.history, next.id) });
-  }, [settings, meal, local]);
-
-  const shakeAndReroll = useCallback(() => {
     sound.playRattle();
-    reroll();
-  }, [reroll]);
+    setUnsupportedText(null);
+    setRolling(true);
+    rollTimerRef.current = window.setTimeout(() => {
+      rollTimerRef.current = null;
+      const nextHistory = storage.pushHistory(local.history, next.id);
+      setMeal(next);
+      setLocal((current) => current && { ...current, history: nextHistory });
+      setRolling(false);
+      sound.playPop();
+    }, rollMs);
+  }, [settings, meal, local, rollMs]);
 
   const { trigger, requestMotionPermission, motionPermissionSupported } = useShake(
-    shakeAndReroll,
+    reroll,
     mounted,
     hydrated.shakeSensitivity,
   );
@@ -157,7 +176,11 @@ export default function Generator() {
             <p className="text-xs text-zinc-500">Shake to cook something new</p>
           </div>
           {mounted && meal && settings.showCalories && (
-            <div className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-sm font-semibold tabular-nums text-emerald-300">
+            <div
+              className={`rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-sm font-semibold tabular-nums text-emerald-300 ${
+                rolling ? "invisible" : ""
+              }`}
+            >
               ≈ {meal.calories} kcal
             </div>
           )}
@@ -167,14 +190,32 @@ export default function Generator() {
           {!mounted || !meal ? (
             <div className="h-64 w-full animate-pulse rounded-2xl bg-zinc-900" />
           ) : (
-            <MealCard meal={meal} showCalories={settings.showCalories} />
+            <div className="relative w-full" aria-busy={rolling}>
+              {/* Kept in the layout while hidden so the controls below don't jump. */}
+              <div className={rolling ? "invisible" : ""}>
+                <MealCard meal={meal} showCalories={settings.showCalories} />
+              </div>
+              {rolling && (
+                <div
+                  role="status"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900"
+                >
+                  <span
+                    aria-hidden
+                    className="h-10 w-10 animate-spin rounded-full border-4 border-zinc-700 border-t-emerald-400 motion-reduce:animate-pulse"
+                  />
+                  <p className="text-sm text-zinc-300">Cooking up a new meal…</p>
+                </div>
+              )}
+            </div>
           )}
 
           <div className="flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={handlePotTap}
-              className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-4xl font-black text-zinc-950 shadow-lg shadow-emerald-500/30 transition-transform active:scale-90"
+              aria-disabled={rolling}
+              className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-4xl font-black text-zinc-950 shadow-lg shadow-emerald-500/30 transition active:scale-90 aria-disabled:opacity-50"
               aria-label="Generate a new meal (or shake your device)"
             >
               🍲
@@ -191,7 +232,8 @@ export default function Generator() {
               <button
                 type="button"
                 onClick={toggleSave}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors ${
+                disabled={rolling}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                   isSaved
                     ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300"
                     : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700"
@@ -203,7 +245,7 @@ export default function Generator() {
               <button
                 type="button"
                 onClick={share}
-                disabled={sharing}
+                disabled={sharing || rolling}
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-300 transition-colors hover:border-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
                 aria-label="Share this meal"
               >
