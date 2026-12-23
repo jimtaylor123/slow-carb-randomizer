@@ -33,7 +33,7 @@ fully offline — no connection needed for new shakes or your saved meals.
 - **Smart randomization** — Fisher–Yates picks with no immediate repeats against recent history
 - **Like & save** — favorite meals persist locally; browse, remove or clear them in *My Meals*
 - **Calorie estimates** — rough per-serving approximations, summed per meal (toggleable)
-- **Settings** — turn optional ingredient pools on/off, toggle calorie display, reset data
+- **Settings** — turn optional ingredient pools on/off, toggle calorie display, set shake sensitivity, reset data
 - **The Diet** — the five slow-carb rules and what's in the pool, built in
 - **PWA** — installable and fully offline once visited; wrapped with **Capacitor** for iOS/Android stores
 

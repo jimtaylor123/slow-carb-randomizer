@@ -6,12 +6,14 @@ import { generateMeal } from "@/lib/randomizer";
 import { shareMeal } from "@/lib/share";
 import * as storage from "@/lib/storage";
 import * as sound from "@/lib/sound";
+import { DEFAULT_SHAKE_SENSITIVITY, type ShakeSensitivity } from "@/lib/shakeSensitivity";
 import { useShake } from "@/hooks/useShake";
 import { useHydrated } from "@/hooks/useHydrated";
 import MealCard from "@/components/MealCard";
 import BottomNav from "@/components/BottomNav";
 
 interface HydratedState {
+  shakeSensitivity: ShakeSensitivity;
   settings: MealOptions;
   history: string[];
   saved: Meal[];
@@ -23,6 +25,7 @@ interface LocalState {
 }
 
 const EMPTY_STATE: HydratedState = {
+  shakeSensitivity: DEFAULT_SHAKE_SENSITIVITY,
   settings: DEFAULT_MEAL_OPTIONS,
   history: [],
   saved: [],
@@ -31,6 +34,7 @@ const EMPTY_STATE: HydratedState = {
 export default function Generator() {
   const [hydrated, mounted] = useHydrated(
     () => ({
+      shakeSensitivity: storage.loadShakeSensitivity(),
       settings: storage.loadSettings(),
       history: storage.loadHistory(),
       saved: storage.loadSavedMeals(),
@@ -94,6 +98,7 @@ export default function Generator() {
   const { trigger, requestMotionPermission, motionPermissionSupported } = useShake(
     shakeAndReroll,
     mounted,
+    hydrated.shakeSensitivity,
   );
 
   const handlePotTap = useCallback(() => {
