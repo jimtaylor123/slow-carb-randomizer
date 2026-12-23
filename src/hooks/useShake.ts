@@ -34,8 +34,10 @@ async function buzz() {
  * Detects a physical shake of the device.
  *
  * - Native (Capacitor): uses the @capacitor/motion accelerometer plugin.
- * - Web: falls back to the DeviceMotion API (with the iOS permission
- *   prompt handled by `requestMotionPermission`).
+ * - Web: falls back to the DeviceMotion API.
+ *
+ * The Capacitor plugin wraps the same web API, so iOS needs
+ * `requestMotionPermission` called from a user gesture on native too.
  *
  * Returns a manual `trigger` so a tap-to-shake button works everywhere
  * (desktop, simulators, devices without motion sensors).
@@ -125,16 +127,11 @@ export function useShake(onShake: () => void, enabled = true) {
     };
     const state = await ctor.requestPermission();
     const granted = state === "granted";
-    if (granted && !Capacitor.isNativePlatform() && typeof window !== "undefined") {
-      setListenerTick((t) => t + 1);
-    }
+    if (granted) setListenerTick((t) => t + 1);
     return granted;
   }, []);
 
-  const motionPermissionSupported = useMemo(
-    () => !Capacitor.isNativePlatform() && canRequestMotionPermission(),
-    [],
-  );
+  const motionPermissionSupported = useMemo(() => canRequestMotionPermission(), []);
 
   return { trigger, requestMotionPermission, motionPermissionSupported };
 }
