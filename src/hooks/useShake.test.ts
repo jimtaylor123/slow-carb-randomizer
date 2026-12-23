@@ -1,6 +1,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Capacitor } from "@capacitor/core";
+import { Motion, type AccelListenerEvent } from "@capacitor/motion";
 import { useShake } from "./useShake";
+
+vi.mock("@capacitor/motion", () => ({
+  Motion: { addListener: vi.fn(), removeAllListeners: vi.fn() },
+}));
 
 describe("useShake hook", () => {
   beforeEach(() => {
@@ -106,5 +112,37 @@ describe("useShake hook", () => {
     });
 
     expect(onShake).toHaveBeenCalledTimes(1);
+  });
+
+  it("requests motion permission and re-attaches the listener on native iOS", async () => {
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
+    let emit: ((event: AccelListenerEvent) => void) | undefined;
+    const addListener = vi.mocked(Motion.addListener);
+    addListener.mockImplementation(((_name: string, listener: typeof emit) => {
+      emit = listener;
+      return Promise.resolve({ remove: () => Promise.resolve() });
+    }) as never);
+    const requestPermission = vi.fn().mockResolvedValue("granted");
+    vi.stubGlobal(
+      "DeviceMotionEvent",
+      Object.assign(function DeviceMotionEvent() {}, { requestPermission }),
+    );
+
+    const onShake = vi.fn();
+    const { result } = renderHook(() => useShake(onShake, true));
+    expect(result.current.motionPermissionSupported).toBe(true);
+    expect(addListener).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await result.current.requestMotionPermission();
+    });
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(addListener).toHaveBeenCalledTimes(2);
+
+    act(() => {
+      emit?.({ accelerationIncludingGravity: { x: 25, y: 0, z: 0 } } as AccelListenerEvent);
+    });
+    expect(onShake).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

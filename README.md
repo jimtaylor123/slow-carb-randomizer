@@ -57,7 +57,9 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Open the URL on your phone (same network) or in a desktop browser — tap the pot to simulate a shake.
+Open the URL in a desktop browser and tap the pot to simulate a shake. To test real shaking on a
+phone, use an **HTTPS** URL (a deployment or a tunnel): browsers disable motion sensors on plain
+`http://` LAN addresses. On iOS, tap the pot once first to grant motion access.
 
 ## Scripts
 
