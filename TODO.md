@@ -10,7 +10,6 @@
 - Meal history with "go back"
 - Cooking tips / pairing notes per ingredient
 - Theme toggle (dark/light) — dark by default
-- Shake sensitivity setting
 - Export saved meals (text/CSV)
 - More granular pool editing / favourite ingredients
 

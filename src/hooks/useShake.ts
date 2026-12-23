@@ -5,10 +5,13 @@ import { Capacitor } from "@capacitor/core";
 import { Motion } from "@capacitor/motion";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { createShakeDetector } from "@/lib/shakeDetector";
+import {
+  DEFAULT_SHAKE_SENSITIVITY,
+  SHAKE_SENSITIVITY_CONFIG,
+  type ShakeSensitivity,
+} from "@/lib/shakeSensitivity";
 
-const SHAKE_THRESHOLD = 18;
 const SETTLE_THRESHOLD = 12;
-const SHAKE_GAP_MS = 1800;
 const SETTLE_SAMPLES = 4;
 const TAP_GAP_MS = 1200;
 
@@ -46,7 +49,11 @@ async function buzz() {
  * shake fires once; `trigger` keeps its own smaller gap so tapping is not
  * throttled by the shake debounce.
  */
-export function useShake(onShake: () => void, enabled = true) {
+export function useShake(
+  onShake: () => void,
+  enabled = true,
+  sensitivity: ShakeSensitivity = DEFAULT_SHAKE_SENSITIVITY,
+) {
   const callbackRef = useRef(onShake);
   const lastTapRef = useRef(0);
   const listeningRef = useRef(false);
@@ -59,12 +66,12 @@ export function useShake(onShake: () => void, enabled = true) {
   const detect = useMemo(
     () =>
       createShakeDetector({
-        threshold: SHAKE_THRESHOLD,
+        threshold: SHAKE_SENSITIVITY_CONFIG[sensitivity].threshold,
         settleThreshold: SETTLE_THRESHOLD,
-        minGapMs: SHAKE_GAP_MS,
+        minGapMs: SHAKE_SENSITIVITY_CONFIG[sensitivity].minGapMs,
         settleSamples: SETTLE_SAMPLES,
       }),
-    [],
+    [sensitivity],
   );
 
   const trigger = useCallback(() => {

@@ -3,6 +3,12 @@
 import { useState } from "react";
 import type { MealOptions } from "@/lib/foods";
 import { DEFAULT_MEAL_OPTIONS } from "@/lib/foods";
+import {
+  DEFAULT_SHAKE_SENSITIVITY,
+  SHAKE_SENSITIVITIES,
+  SHAKE_SENSITIVITY_CONFIG,
+  type ShakeSensitivity,
+} from "@/lib/shakeSensitivity";
 import * as storage from "@/lib/storage";
 import { useHydrated } from "@/hooks/useHydrated";
 import BottomNav from "@/components/BottomNav";
@@ -12,11 +18,13 @@ type ToggleKey = keyof MealOptions;
 interface HydratedSettings {
   settings: MealOptions;
   sound: boolean;
+  shakeSensitivity: ShakeSensitivity;
 }
 
 const DEFAULT_HYDRATED: HydratedSettings = {
   settings: DEFAULT_MEAL_OPTIONS,
   sound: true,
+  shakeSensitivity: DEFAULT_SHAKE_SENSITIVITY,
 };
 
 const TOGGLES: { key: ToggleKey; label: string; hint: string }[] = [
@@ -82,11 +90,16 @@ function ToggleRow({
 
 export default function Settings() {
   const [hydrated, mounted] = useHydrated(
-    () => ({ settings: storage.loadSettings(), sound: storage.loadSoundEnabled() }),
+    () => ({
+      settings: storage.loadSettings(),
+      sound: storage.loadSoundEnabled(),
+      shakeSensitivity: storage.loadShakeSensitivity(),
+    }),
     DEFAULT_HYDRATED,
   );
   const [settings, setSettings] = useState<MealOptions | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean | null>(null);
+  const [sensitivity, setSensitivity] = useState<ShakeSensitivity | null>(null);
 
   if (mounted && settings === null) {
     setSettings(hydrated.settings);
@@ -94,9 +107,14 @@ export default function Settings() {
   if (mounted && soundEnabled === null) {
     setSoundEnabled(hydrated.sound);
   }
+  if (mounted && sensitivity === null) {
+    setSensitivity(hydrated.shakeSensitivity);
+  }
 
   const current = settings ?? DEFAULT_MEAL_OPTIONS;
   const soundOn = soundEnabled ?? true;
+  const currentSensitivity = sensitivity ?? DEFAULT_SHAKE_SENSITIVITY;
+  const sensitivityConfig = SHAKE_SENSITIVITY_CONFIG[currentSensitivity];
 
   const update = (key: ToggleKey) => {
     setSettings((value) => {
@@ -115,10 +133,16 @@ export default function Settings() {
     });
   };
 
+  const updateSensitivity = (next: ShakeSensitivity) => {
+    storage.saveShakeSensitivity(next);
+    setSensitivity(next);
+  };
+
   const resetData = () => {
     storage.clearAllData();
     setSettings(DEFAULT_MEAL_OPTIONS);
     setSoundEnabled(true);
+    setSensitivity(DEFAULT_SHAKE_SENSITIVITY);
   };
 
   return (
@@ -158,6 +182,34 @@ export default function Settings() {
               checked={soundOn}
               onToggle={toggleSound}
             />
+            <fieldset className="px-4 py-3">
+              <legend className="float-left text-sm font-medium text-zinc-100">
+                Shake sensitivity
+              </legend>
+              <p className="clear-both text-xs text-zinc-500">
+                Triggers above {sensitivityConfig.threshold} m/s² of movement (a still phone reads
+                about 10), at most every {sensitivityConfig.minGapMs / 1000} s. Pick High if shakes
+                are missed, Low if it rerolls by accident.
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-zinc-950 p-1">
+                {SHAKE_SENSITIVITIES.map((level) => (
+                  <label
+                    key={level}
+                    className="relative cursor-pointer rounded-lg py-2 text-center text-sm font-medium text-zinc-400 transition-colors has-checked:bg-emerald-500 has-checked:text-zinc-950 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-emerald-300"
+                  >
+                    <input
+                      type="radio"
+                      name="shake-sensitivity"
+                      value={level}
+                      checked={currentSensitivity === level}
+                      onChange={() => updateSensitivity(level)}
+                      className="sr-only"
+                    />
+                    {SHAKE_SENSITIVITY_CONFIG[level].label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
         </section>
 

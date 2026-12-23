@@ -6,11 +6,13 @@ import {
   loadHistory,
   loadSavedMeals,
   loadSettings,
+  loadShakeSensitivity,
   loadSoundEnabled,
   pushHistory,
   saveHistory,
   saveSavedMeals,
   saveSettings,
+  saveShakeSensitivity,
   saveSoundEnabled,
   toggleSavedMeal,
 } from "./storage";
@@ -82,11 +84,13 @@ describe("storage", () => {
     saveSettings(defaultSettings);
     saveHistory(["meal-1"]);
     saveSoundEnabled(false);
+    saveShakeSensitivity("high");
     clearAllData();
     expect(loadSavedMeals()).toEqual([]);
     expect(loadSettings()).toEqual(defaultSettings);
     expect(loadHistory()).toEqual([]);
     expect(loadSoundEnabled()).toBe(true);
+    expect(loadShakeSensitivity()).toBe("medium");
   });
 
   it("sound enabled defaults to true", () => {
@@ -98,6 +102,19 @@ describe("storage", () => {
     expect(loadSoundEnabled()).toBe(false);
     saveSoundEnabled(true);
     expect(loadSoundEnabled()).toBe(true);
+  });
+
+  it("saves and loads shake sensitivity, defaulting to medium", () => {
+    expect(loadShakeSensitivity()).toBe("medium");
+    saveShakeSensitivity("low");
+    expect(loadShakeSensitivity()).toBe("low");
+  });
+
+  it("falls back to medium when the stored sensitivity is invalid", () => {
+    window.localStorage.setItem("scr:shake-sensitivity", '"extreme"');
+    expect(loadShakeSensitivity()).toBe("medium");
+    window.localStorage.setItem("scr:shake-sensitivity", "not json");
+    expect(loadShakeSensitivity()).toBe("medium");
   });
 
   it("is safe before hydration (no window)", () => {
