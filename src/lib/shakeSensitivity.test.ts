@@ -1,29 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { createShakeDetector } from "./shakeDetector";
 import {
+  SETTLE_SAMPLES,
+  SETTLE_THRESHOLD,
   SHAKE_SENSITIVITIES,
   SHAKE_SENSITIVITY_CONFIG,
   parseShakeSensitivity,
   type ShakeSensitivity,
 } from "./shakeSensitivity";
 
-/** Replays 60Hz samples: 1s at rest, a 1s shake that ramps up, then 2s at rest. */
-function countFires(level: ShakeSensitivity, peak: number, shakes = 3): number {
+/** Replays 60Hz samples: rest, a shake that ramps up, then rest, repeated. */
+function countFires(
+  level: ShakeSensitivity,
+  peak: number,
+  { shakes = 3, shakeMs = 1000, restMs = 2000, hz = 4 } = {},
+): number {
   let time = 0;
   const { threshold, minGapMs } = SHAKE_SENSITIVITY_CONFIG[level];
   const detect = createShakeDetector({
     threshold,
     minGapMs,
-    settleThreshold: 12,
-    settleSamples: 4,
+    settleThreshold: SETTLE_THRESHOLD,
+    settleSamples: SETTLE_SAMPLES,
     now: () => time,
   });
   let fires = 0;
-  for (let i = 0; i < shakes * 240; i++) {
+  const periodMs = shakeMs + restMs;
+  for (let i = 0; (i * 1000) / 60 < shakes * periodMs; i++) {
     time = (i * 1000) / 60;
-    const t = (time % 4000) / 1000 - 1;
-    const envelope = t > 0 && t < 1 ? Math.min(1, t / 0.15) : 0;
-    const shake = peak * envelope * Math.sin(2 * Math.PI * 4 * t);
+    const t = ((time % periodMs) - restMs) / 1000;
+    const envelope = t > 0 && t < shakeMs / 1000 ? Math.min(1, t / 0.15) : 0;
+    const shake = peak * envelope * Math.sin(2 * Math.PI * hz * t);
     if (detect(Math.hypot(9.81, shake))) fires++;
   }
   return fires;
@@ -38,6 +45,19 @@ describe("shake sensitivity", () => {
   ])("a gradual $name shake fires once per shake only at the right levels", (row) => {
     for (const level of SHAKE_SENSITIVITIES) {
       expect(countFires(level, row.peak), level).toBe(row[level]);
+    }
+  });
+
+  it.each([2, 3, 5])("one long %iHz shake fires only once", (hz) => {
+    for (const level of SHAKE_SENSITIVITIES) {
+      expect(countFires(level, 30, { shakes: 1, shakeMs: 5000, hz }), level).toBe(1);
+    }
+  });
+
+  it("a second shake soon after the loader ends is not ignored", () => {
+    for (const level of SHAKE_SENSITIVITIES) {
+      const restMs = SHAKE_SENSITIVITY_CONFIG[level].minGapMs - 300;
+      expect(countFires(level, 30, { shakeMs: 500, restMs }), level).toBe(3);
     }
   });
 

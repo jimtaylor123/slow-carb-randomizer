@@ -72,7 +72,9 @@ doesn't exist during server render, so pages must not render stored values until
 - **Web:** falls back to the `devicemotion` browser API (`accelerationIncludingGravity`).
 - **Sensitivity:** Low / Medium / High in Settings (`src/lib/shakeSensitivity.ts`, key
   `scr:shake-sensitivity`) set the threshold (24 / 18 / 14 m/s², gravity included) and the minimum
-  gap between shakes (2.2 / 1.8 / 1.4 s). Medium is the default.
+  gap between rerolls (1.4 / 1.2 / 1.0 s). Medium is the default.
+- **Loading state:** a shake or tap shows a loader at once and the new meal appears when that gap
+  ends. Shakes and taps are ignored while it is visible, so ignored input is never silent.
 - **Fallback control:** every screen also exposes `trigger()` so a button tap produces the same
   action on desktop, simulators and devices without motion sensors.
 - **Haptics:** `@capacitor/haptics` gives tactile feedback on native; safe no-op on web.

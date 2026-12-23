@@ -45,6 +45,15 @@ describe("createShakeDetector", () => {
     expect(fire(detect, 30, 2000)).toBe(true);
   });
 
+  it("disarm ignores shakes until the gap has passed and motion settles", () => {
+    const detect = makeDetector();
+    detect.disarm();
+    expect(fire(detect, 30, 500)).toBe(false);
+    expect(fire(detect, 30, 2000)).toBe(false);
+    [2050, 2100, 2150, 2200].forEach((t) => fire(detect, 9, t));
+    expect(fire(detect, 30, 2250)).toBe(true);
+  });
+
   it("sustained shaking fires exactly once", () => {
     const detect = makeDetector();
     expect(fire(detect, 30, 0)).toBe(true);
